@@ -664,16 +664,8 @@ async function sendToSupabase(payload) {
       keepalive: true,
     });
     
-    if (!res.ok) {
-      const errorData = await res.json().catch(() => ({}));
-      // ⚠️ ALERTE POUR VOIR L'ERREUR
-      alert("Erreur Supabase : " + JSON.stringify(errorData)); 
-      return { ok: false, reason: `HTTP ${res.status}` };
-    }
-    
-    return { ok: true, reason: "ok" };
+    return { ok: res.ok, reason: res.ok ? "ok" : `HTTP ${res.status}` };
   } catch (e) {
-    alert("Erreur Réseau : " + e.message);
     return { ok: false, reason: "réseau indisponible" };
   }
 }
