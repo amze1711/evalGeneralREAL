@@ -90,6 +90,23 @@
     .card { padding:12px; }
     #bar { font-size:.9em; }
   }
+
+  /* Cacher la vue d'impression sur l'écran normal */
+#print-section { display: none; }
+
+/* Quand on imprime, on cache le site et on n'affiche QUE la vue d'impression */
+@media print {
+  body * { visibility: hidden; }
+  #print-section, #print-section * { visibility: visible; }
+  #print-section { 
+    position: absolute; left: 0; top: 0; width: 100%; 
+    display: block !important; color: #000; background: #fff;
+    font-family: sans-serif; padding: 20px;
+  }
+  .print-q { margin-bottom: 12px; page-break-inside: avoid; }
+  .print-ok { color: green; font-weight: bold; }
+  .print-ko { color: red; font-weight: bold; }
+}
 </style>
 </head>
 <body>
@@ -573,6 +590,98 @@ function finish(why) {
 }
 
 function result() {
+  clearTimeout(resultRefreshTimer);
+  const r = S.res;
+  const now = Date.now();
+  const unlocked = now >= DOWNLOAD_OPEN_MS;
+  const remaining = DOWNLOAD_OPEN_MS - now;
+
+  let downloadHtml;
+  if (unlocked) {
+    const csvContent = "\ufeff" + buildCsv();
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const safeName = (S.n || "candidat").replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 40);
+    const dateStr = new Date(r.at).toISOString().slice(0, 10);
+    const filename = `resultat_${safeName}_${dateStr}.csv`;
+    
+    // --- GÉNÉRATION DU CONTENU DU PDF AVEC LES RÉPONSES ---
+    let printContent = `
+      <h1>Évaluation Auteur-Réalisateur documentaire</h1>
+      <p><strong>Candidat :</strong> ${esc(S.n)}</p>
+      <p><strong>Score final :</strong> ${r.tot} / 100</p>
+      <p><strong>Date :</strong> ${formatGMT4(new Date(r.at).getTime())}</p>
+      <hr style="border:1px solid #ccc; margin: 20px 0;">
+      <h3>Détail de vos réponses</h3>
+    `;
+
+    Q.forEach((q, i) => {
+      const studentAns = S.a[i] !== undefined ? q.o[S.a[i]] : "Aucune réponse";
+      const correctAns = q.o[q.c];
+      const isCorrect = S.a[i] === q.c;
+      
+      printContent += `
+        <div class="print-q">
+          <div><strong>${i + 1}. ${esc(q.t)}</strong></div>
+          <div class="${isCorrect ? 'print-ok' : 'print-ko'}">
+            ${isCorrect ? '✅' : '❌'} Votre réponse : ${esc(studentAns)}
+          </div>
+          ${!isCorrect ? `<div style="color: green;">✅ Bonne réponse : ${esc(correctAns)}</div>` : ''}
+        </div>
+      `;
+    });
+
+    // Injection du contenu dans la page (masqué à l'écran)
+    let printDiv = document.getElementById('print-section');
+    if (!printDiv) {
+      printDiv = document.createElement('div');
+      printDiv.id = 'print-section';
+      document.body.appendChild(printDiv);
+    }
+    printDiv.innerHTML = printContent;
+    // ------------------------------------------------------
+
+    downloadHtml = `
+      <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:16px; margin-bottom: 16px;">
+        <a class="dl-link" id="dw" href="${url}" download="${filename}">⬇ Télécharger (CSV)</a>
+        <button class="p" onclick="window.print()" style="background:var(--ok); border-color:var(--ok); color:#fff;">🖨️ Télécharger mon PDF complet</button>
+      </div>
+      <p class="mut">Le PDF contient le détail de toutes vos réponses. Le CSV est réservé à l'ordinateur.</p>`;
+  } else {
+    const mins = Math.ceil(remaining / 60000);
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    const when = h > 0 ? `${h} h ${m} min` : `${m} min`;
+    downloadHtml = `
+      <p><span class="badge locked">🔒 Téléchargement verrouillé</span></p>
+      <p>Disponible le <strong>${formatGMT4(DOWNLOAD_OPEN_MS)}</strong>.</p>
+      <p class="mut">La page se rafraîchira automatiquement à l'ouverture (dans ${when}).</p>`;
+  }
+
+  const transmissionHtml = S.saved === true
+    ? `<p class="mut">✅ Résultat transmis au formateur.</p>`
+    : S.saved === false
+      ? `<p class="mut">⚠️ Transmission automatique indisponible. Le fichier CSV reste votre sauvegarde.</p>`
+      : `<p class="mut">⏳ Transmission en cours…</p>`;
+
+  app.innerHTML = `
+    <h1>Copie rendue</h1>
+    <div class="card">
+      <p><b>${esc(S.n)}</b> — motif : ${esc(r.why)}</p>
+      <h2>${r.tot} / 100</h2>
+      <ul>
+        ${PARTS.map((p, i) => `<li>${p} : ${r.sc[i].ok}/${r.sc[i].n}</li>`).join("")}
+      </ul>
+      <p class="mut">Sorties d’écran : ${S.v} / ${MAXV}.</p>
+      ${transmissionHtml}
+      <hr style="border:none;border-top:1px solid var(--bd);margin:16px 0">
+      ${downloadHtml}
+    </div>`;
+
+  if (!unlocked && remaining > 0 && remaining < 24 * 3600 * 1000) {
+    resultRefreshTimer = setTimeout(result, remaining + 500);
+  }
+}
   clearTimeout(resultRefreshTimer);
   const r = S.res;
   const now = Date.now();
