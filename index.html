@@ -91,22 +91,20 @@
     #bar { font-size:.9em; }
   }
 
-  /* Cacher la vue d'impression sur l'écran normal */
-#print-section { display: none; }
-
-/* Quand on imprime, on cache le site et on n'affiche QUE la vue d'impression */
-@media print {
-  body * { visibility: hidden; }
-  #print-section, #print-section * { visibility: visible; }
-  #print-section { 
-    position: absolute; left: 0; top: 0; width: 100%; 
-    display: block !important; color: #000; background: #fff;
-    font-family: sans-serif; padding: 20px;
+  /* --- CSS POUR L'IMPRESSION PDF --- */
+  #print-section { display: none; }
+  @media print {
+    body * { visibility: hidden; }
+    #print-section, #print-section * { visibility: visible; }
+    #print-section { 
+      position: absolute; left: 0; top: 0; width: 100%; 
+      display: block !important; color: #000; background: #fff;
+      font-family: sans-serif; padding: 20px;
+    }
+    .print-q { margin-bottom: 12px; page-break-inside: avoid; }
+    .print-ok { color: green; font-weight: bold; }
+    .print-ko { color: red; font-weight: bold; }
   }
-  .print-q { margin-bottom: 12px; page-break-inside: avoid; }
-  .print-ok { color: green; font-weight: bold; }
-  .print-ko { color: red; font-weight: bold; }
-}
 </style>
 </head>
 <body>
@@ -135,16 +133,16 @@
    CONFIGURATION — à personnaliser avant déploiement
    ========================================================= */
 const CONFIG = {
-  TIMEZONE: "Indian/Mauritius",                  // GMT+4, sans heure d'été
-  DOWNLOAD_OPEN_ISO: "2026-12-02T06:00:00Z",     // = 02/12/2026 10:00 GMT+4
-  EXAM_OPEN_ISO: null,                           // ou même valeur pour ouvrir l'examen en même temps
+  TIMEZONE: "Indian/Mauritius",
+  DOWNLOAD_OPEN_ISO: "2026-12-02T06:00:00Z", // = 02/12/2026 10:00 GMT+4
+  EXAM_OPEN_ISO: null,
   DURATION_SECONDS: 90 * 60,
   MAX_VIOLATIONS: 3,
   VIOLATION_LOCK_MS: 1500,
 
-  // À remplir après création du projet Supabase :
+  // VOS CLÉS SUPABASE
   SUPABASE_URL: "https://zkuxlhbbibxikcndbnfm.supabase.co",
-  SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InprdXhsaGJiaWJ4aWtjbmRibmZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwOTUzNDUsImV4cCI6MjExMTY3MTM0NX0.obVmDW37qZIdRDIYxfIb61mazwlPgA-2nnAipFCxmf4",
+  SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InprdXhsaGJiaWJ4aWtjbmRibmZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwOTUzNDUsImV4cCI6MjExMTY3MTM0NX0.obVmDW37qZIdRDIYxfIb61mazwlPgA-2nnAipFCxmf4", // METTEZ VOTRE CLÉ LEGACY "ANON" ICI
   SUPABASE_TABLE: "resultats",
 };
 
@@ -548,7 +546,7 @@ window.addEventListener("beforeunload", e => {
 });
 
 /* =========================================================
-   RENDU / SCORE
+   RENDU / SCORE / PDF
    ========================================================= */
 function finish(why) {
   if (S.done && S.res) return;
@@ -570,7 +568,6 @@ function finish(why) {
 
   result();
 
-  // Transmission asynchrone à Supabase
   const payload = {
     nom: S.n,
     score: S.res.tot,
@@ -581,6 +578,7 @@ function finish(why) {
     started_at: new Date(S.startedAt).toISOString(),
     date_rendu: S.res.at,
   };
+  
   sendToSupabase(payload).then(res => {
     S.saved = res.ok;
     S.saveReason = res.reason;
@@ -605,7 +603,7 @@ function result() {
     const dateStr = new Date(r.at).toISOString().slice(0, 10);
     const filename = `resultat_${safeName}_${dateStr}.csv`;
     
-    // --- GÉNÉRATION DU CONTENU DU PDF AVEC LES RÉPONSES ---
+    // GÉNÉRATION DU CONTENU DU PDF
     let printContent = `
       <h1>Évaluation Auteur-Réalisateur documentaire</h1>
       <p><strong>Candidat :</strong> ${esc(S.n)}</p>
@@ -631,7 +629,6 @@ function result() {
       `;
     });
 
-    // Injection du contenu dans la page (masqué à l'écran)
     let printDiv = document.getElementById('print-section');
     if (!printDiv) {
       printDiv = document.createElement('div');
@@ -639,7 +636,6 @@ function result() {
       document.body.appendChild(printDiv);
     }
     printDiv.innerHTML = printContent;
-    // ------------------------------------------------------
 
     downloadHtml = `
       <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:16px; margin-bottom: 16px;">
@@ -662,58 +658,6 @@ function result() {
     ? `<p class="mut">✅ Résultat transmis au formateur.</p>`
     : S.saved === false
       ? `<p class="mut">⚠️ Transmission automatique indisponible. Le fichier CSV reste votre sauvegarde.</p>`
-      : `<p class="mut">⏳ Transmission en cours…</p>`;
-
-  app.innerHTML = `
-    <h1>Copie rendue</h1>
-    <div class="card">
-      <p><b>${esc(S.n)}</b> — motif : ${esc(r.why)}</p>
-      <h2>${r.tot} / 100</h2>
-      <ul>
-        ${PARTS.map((p, i) => `<li>${p} : ${r.sc[i].ok}/${r.sc[i].n}</li>`).join("")}
-      </ul>
-      <p class="mut">Sorties d’écran : ${S.v} / ${MAXV}.</p>
-      ${transmissionHtml}
-      <hr style="border:none;border-top:1px solid var(--bd);margin:16px 0">
-      ${downloadHtml}
-    </div>`;
-
-  if (!unlocked && remaining > 0 && remaining < 24 * 3600 * 1000) {
-    resultRefreshTimer = setTimeout(result, remaining + 500);
-  }
-}
-  clearTimeout(resultRefreshTimer);
-  const r = S.res;
-  const now = Date.now();
-  const unlocked = now >= DOWNLOAD_OPEN_MS;
-  const remaining = DOWNLOAD_OPEN_MS - now;
-
-  let downloadHtml;
-  if (unlocked) {
-    const csvContent = "\ufeff" + buildCsv();
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const safeName = (S.n || "candidat").replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 40);
-    const dateStr = new Date(r.at).toISOString().slice(0, 10);
-    const filename = `resultat_${safeName}_${dateStr}.csv`;
-    downloadHtml = `
-      <p><a class="dl-link" id="dw" href="${url}" download="${filename}">⬇ Télécharger mon résultat (CSV)</a></p>
-      <p class="mut">Ce fichier contient votre score détaillé. Il est également transmis au formateur.</p>`;
-  } else {
-    const mins = Math.ceil(remaining / 60000);
-    const h = Math.floor(mins / 60);
-    const m = mins % 60;
-    const when = h > 0 ? `${h} h ${m} min` : `${m} min`;
-    downloadHtml = `
-      <p><span class="badge locked">🔒 Téléchargement verrouillé</span></p>
-      <p>Disponible le <strong>${formatGMT4(DOWNLOAD_OPEN_MS)}</strong>.</p>
-      <p class="mut">La page se rafraîchira automatiquement à l’ouverture (dans ${when}).</p>`;
-  }
-
-  const transmissionHtml = S.saved === true
-    ? `<p class="mut">✅ Résultat transmis au formateur.</p>`
-    : S.saved === false
-      ? `<p class="mut">⚠️ Transmission automatique indisponible (${esc(S.saveReason || "inconnue")}). Le fichier CSV reste votre sauvegarde.</p>`
       : `<p class="mut">⏳ Transmission en cours…</p>`;
 
   app.innerHTML = `
@@ -772,12 +716,12 @@ async function sendToSupabase(payload) {
       body: JSON.stringify(payload),
       keepalive: true,
     });
-    
     return { ok: res.ok, reason: res.ok ? "ok" : `HTTP ${res.status}` };
   } catch (e) {
     return { ok: false, reason: "réseau indisponible" };
   }
 }
+
 /* =========================================================
    INITIALISATION
    ========================================================= */
@@ -786,7 +730,6 @@ S = load();
 if (S && S.done && S.res) {
   result();
 } else if (S && !S.done) {
-  // Reprise après actualisation : compte comme une sortie
   S.v++;
   S.ev.push({ t: new Date().toISOString(), type: "actualisation de la page" });
   save();
