@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f5fbf">
+<title>Évaluation générale — Auteur-Réalisateur documentaire</title>
+<style>
+  :root {
+    --bg:#fafaf8; --fg:#1c1c1a; --mut:#6b6b66; --card:#fff; --bd:#d9d8d2;
+    --ac:#1f5fbf; --ok:#1d7a3a; --ko:#b3261e;
+  }
+  @media (prefers-color-scheme:dark) {
+    :root:not([data-theme="light"]) {
+      --bg:#161615; --fg:#ececea; --mut:#9a9a94; --card:#201f1e;
+      --bd:#3a3936; --ac:#7aa7ff; --ok:#5fd08a; --ko:#ff8a80;
+      color-scheme:dark;
+    }
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+  body {
+    margin:0; background:var(--bg); color:var(--fg);
+    font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;
+    -webkit-text-size-adjust:100%;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  main { max-width:760px; margin:0 auto; padding:16px; }
+  .card { background:var(--card); border:1px solid var(--bd); border-radius:10px; padding:16px; margin:12px 0; }
+  h1 { font-size:1.5rem; margin:.5em 0; }
+  h2 { font-size:1.25rem; margin:.5em 0; }
+  h3 { font-size:1.05rem; margin:.75em 0; }
+  button {
+    font:inherit; padding:10px 16px; border-radius:8px;
+    border:1px solid var(--bd); background:var(--card); color:var(--fg);
+    cursor:pointer; min-height:44px;
+  }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  button.p { background:var(--ac); color:#fff; border-color:var(--ac); }
+  button.p:disabled { background:var(--bd); border-color:var(--bd); color:var(--mut); }
+  input[type=text] {
+    font:inherit; padding:10px; width:100%;
+    border:1px solid var(--bd); border-radius:8px;
+    background:var(--bg); color:var(--fg); min-height:44px;
+  }
+  .opt { display:block; width:100%; text-align:left; margin:8px 0; min-height:44px; line-height:1.4; }
+  .opt.sel { border:2px solid var(--ac); }
+  #bar {
+    position:sticky; top:0; background:var(--bg);
+    display:flex; justify-content:space-between; gap:8px;
+    padding:8px 0; font-weight:600; z-index:2; flex-wrap:wrap;
+  }
+  #pal { display:flex; flex-wrap:wrap; gap:4px; }
+  #pal button { padding:4px 0; width:36px; min-height:36px; font-size:13px; }
+  #pal button.done { background:var(--ac); color:#fff; border-color:var(--ac); }
+  #pal button.cur { outline:2px solid var(--fg); outline-offset:1px; }
+  .row { display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+  .row button { flex:1 1 auto; min-width:120px; }
+  .mut { color:var(--mut); }
+  .timer { font-variant-numeric:tabular-nums; font-weight:700; }
+  .timer.warn { color:var(--ko); }
+  .badge { display:inline-block; padding:2px 8px; border-radius:999px; background:var(--bd); font-size:.8em; font-weight:600; }
+  .badge.locked { background:var(--ko); color:#fff; }
+  .badge.open { background:var(--ok); color:#fff; }
+  a.dl-link {
+    display:inline-block; padding:10px 16px; border-radius:8px;
+    background:var(--ac); color:#fff; text-decoration:none;
+    min-height:44px; line-height:24px;
+  }
+  a.dl-link.disabled { background:var(--bd); color:var(--mut); pointer-events:none; }
+  #warn, #modal {
+    position:fixed; inset:0; display:none; align-items:center; justify-content:center;
+    text-align:center; padding:24px; z-index:9;
+  }
+  #warn { background:rgba(0,0,0,.85); color:#fff; }
+  #modal { background:rgba(0,0,0,.7); z-index:10; }
+  #warn.show, #modal.show { display:flex; }
+  .card-warn, .card-modal { border-radius:10px; padding:24px; max-width:420px; width:100%; }
+  .card-warn { background:#1f1f1f; }
+  .card-modal { background:var(--card); color:var(--fg); }
+  .toast {
+    position:fixed; bottom:24px; left:50%; transform:translateX(-50%);
+    background:#1f1f1f; color:#fff; padding:10px 16px; border-radius:8px;
+    font-size:14px; z-index:20; opacity:0; transition:opacity .3s;
+  }
+  .toast.show { opacity:1; }
+  @media (max-width:480px) {
+    main { padding:12px; }
+    .card { padding:12px; }
+    #bar { font-size:.9em; }
+  }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div id="warn" role="alertdialog" aria-modal="true">
+  <div class="card-warn">
+    <h2 id="wt"></h2>
+    <p id="wm"></p>
+    <button class="p" onclick="closeWarn()">Reprendre l’évaluation</button>
+  </div>
+</div>
+<div id="modal" role="dialog" aria-modal="true" aria-labelledby="mt">
+  <div class="card-modal">
+    <h2 id="mt"></h2>
+    <p id="mm"></p>
+    <div class="row" style="margin-top:16px">
+      <button id="mno">Annuler</button>
+      <button class="p" id="myes">Confirmer</button>
+    </div>
+  </div>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* =========================================================
+   CONFIGURATION — à personnaliser avant déploiement
+   ========================================================= */
+const CONFIG = {
+  TIMEZONE: "Indian/Mauritius",                  // GMT+4, sans heure d'été
+  DOWNLOAD_OPEN_ISO: "2026-12-02T06:00:00Z",     // = 02/12/2026 10:00 GMT+4
+  EXAM_OPEN_ISO: null,                           // ou même valeur pour ouvrir l'examen en même temps
+  DURATION_SECONDS: 90 * 60,
+  MAX_VIOLATIONS: 3,
+  VIOLATION_LOCK_MS: 1500,
+
+  // À remplir après création du projet Supabase :
+  SUPABASE_URL: "https://zkuxlhbbibxikcndbnfm.supabase.co",
+  SUPABASE_ANON_KEY: "sb_publishable_nra7h2XE46WfFuQ6HMn2Zg_-5Yzlbmi",
+  SUPABASE_TABLE: "resultats",
+};
+
+const DUREE = CONFIG.DURATION_SECONDS;
+const MAXV  = CONFIG.MAX_VIOLATIONS;
+const DOWNLOAD_OPEN_MS = new Date(CONFIG.DOWNLOAD_OPEN_ISO).getTime();
+const EXAM_OPEN_MS     = CONFIG.EXAM_OPEN_ISO ? new Date(CONFIG.EXAM_OPEN_ISO).getTime() : null;
+
+/* =========================================================
+   DATA — 100 QCM, 5 parties
+   ========================================================= */
+const PARTS = ["Film documentaire et postures","Écriture et dossier","Technique de tournage","Montage","Diffusion et distribution"];
+const L = ["A","B","C","D"];
+const PB = [0,10,30,52,76,100];
+const RAW = `Qui a défini le documentaire comme « le traitement créatif de la réalité » ?|Robert Flaherty|John Grierson|Jean Rouch|Chris Marker|1
+Quelles sont les trois instances du triptyque documentaire ?|Producteur, distributeur, spectateur|Auteur, monteur, diffuseur|Réalisateur, cadreur, preneur de son|Filmeur, filmé, spectateur|3
+Dans l’approche participative du documentaire :|le réalisateur interagit avec les sujets et influence le récit par sa présence|le réel est capturé sans aucune intervention directe|une narration autoritaire explique le sujet|la réalité et la fiction fusionnent|0
+Quelle posture d’auteur fait du film une réflexion subjective, avec une voix off personnelle, philosophique ou poétique ?|Militant|Témoin|Essayiste|Enquêteur|2
+Quelle posture consiste à montrer comment le film est fabriqué et à interroger son propre regard ?|Poète|Réflexif|Militant|Témoin|1
+Selon le cours, une posture d’auteur est :|non figée : elle peut évoluer ou se combiner|fixée une fois pour toutes dès l’écriture|imposée par le diffuseur|identique d’un film à l’autre|0
+Lequel de ces éléments relève de l’éthique de l’auteur ?|Cacher ses méthodes pour préserver la spontanéité|Exotiser le sujet pour séduire le public|Ne pas tenir compte des conséquences du film|Négocier le consentement et être transparent sur ses intentions|3
+Que dit le cours de la subjectivité en documentaire ?|Elle doit être dissimulée|Elle ne concerne que le documentaire poétique|Elle est assumée : le documentaire est une interprétation sincère du monde|Elle est sans importance|2
+Lequel de ces éléments fait partie des piliers du documentaire selon Grierson ?|Le tournage en studio|Le tournage in situ|Le recours à des comédiens professionnels|L’absence de montage|1
+Parmi les six questions de la grille de choix d’une posture, on trouve :|Quelle est ma relation personnelle au sujet et quelle vérité veux-je révéler ?|Quel est le budget et le calendrier ?|Quel diffuseur paiera le plus ?|Quel matériel est disponible ?|0
+La note d’intention s’organise autour des trois questions :|Qui, quoi, où|Comment, combien, quand|Pourquoi ce film, pourquoi maintenant, pourquoi moi|Pour qui, avec qui, où|2
+Quelle est la différence essentielle entre la note d’intention et le synopsis ?|La note d’intention est toujours plus courte|Le synopsis parle de l’auteur|Il n’y en a pas, les deux sont interchangeables|La note d’intention parle de l’auteur, le synopsis parle du film|3
+La note de réalisation répond à la question :|Comment va-t-on raconter cette histoire (dispositif de mise en scène) ?|Pourquoi l’auteur est-il concerné par le sujet ?|Combien coûte le film ?|Qui va le diffuser ?|0
+Le dispositif filmique désigne :|le budget alloué au tournage|l’organisation de la relation entre l’auteur (sa caméra), les personnes filmées et le spectateur|le plan de diffusion|le matériel technique loué|1
+Une bonne logline :|résume neutralement tout le film|tient sur une page|révèle la fin du film|tient en une phrase et donne envie sans tout expliquer|3
+Lequel de ces énoncés est un synopsis concret ?|Un film sur la vie rurale et ses transformations|Une réflexion sensible sur le monde agricole|Dans un village de 300 habitants, une bergère de 22 ans reprend la ferme familiale|Un portrait poétique de la campagne|2
+Quelle est la longueur standard d’un synopsis (3 000 à 6 000 signes) ?|1 à 3 pages|20 à 60 pages|5 lignes|10 à 15 pages|0
+Dans l’écriture professionnelle, l’ordre chronologique est :|synopsis, note d’intention, scénario|note d’intention, synopsis, scénario|scénario, synopsis, note d’intention|synopsis, scénario, note d’intention|1
+Quelle structure narrative suit un personnage principal qui traverse une série d’épreuves ou un changement, comme dans un récit de fiction ?|Enquête|Mosaïque|Linéaire|Thématique|2
+Quelle structure part d’un mystère et avance par hypothèses, impasses et découvertes ?|Chronologique|Thématique|Éclatée|Enquête|3
+Quelle information ne figure pas dans un séquencier ?|Le lieu de chaque séquence|Les dialogues précis et les cadrages détaillés|La durée de chaque séquence|L’action de chaque séquence|1
+Quel niveau de séquencier comporte 5 à 10 séquences très larges ?|Le macro-séquencier|Le séquencier de travail|Le séquencier de montage|Le scénario|0
+Dans un documentaire de 52 minutes, une séquence dépasse rarement :|2 minutes|3 minutes|15 minutes|8 minutes|3
+Parmi ces éléments, lequel fait partie des six dimensions de la check-list de repérage ?|Le budget|Le casting|L’électricité|Le sous-titrage|2
+Le pré-séquencier se distingue du séquencier car :|il est validé et partagé par toute l’équipe|c’est un brouillon d’exploration, modifiable en repérage ; le passer en séquencier est un acte d’engagement|il décrit chaque plan avec ses cadrages|il remplace la note d’intention|1
+Les trois piliers de la note de réalisation (« Du papier au terrain ») sont :|intention, partis pris techniques, faisabilité|sujet, budget, casting|lumière, son, montage|pourquoi, quand, qui|0
+Quel piège à éviter dans la note d’intention ?|Écrire à la première personne|Rester court|Faire un catalogue de thèmes flou, sans intention forte|Décrire l’effet recherché sur le spectateur|2
+Combien d’étapes compte la méthode de recherche documentaire du cours ?|5|6|7|9|3
+La grille QQOQCP permet de :|interroger chaque source (qui, quoi, où, quand, comment, pourquoi) pour éviter les naïvetés face aux archives|planifier le tournage|classer les rushes|évaluer le budget|0
+À propos d’une photographie légendée :|la légende garantit la vérité de l’image|elle ne dit pas toujours la vérité : il faut la recouper avec d’autres sources|elle est toujours libre de droits|elle remplace une archive filmée|1
+À 25 images par seconde, la règle des 180° donne une vitesse d’obturation de :|1/25 s|1/100 s|1/500 s|1/50 s|3
+Pour une interview avec un fond flou, quelle ouverture privilégier ?|f/11|f/16|f/2.8 à f/4|f/22|2
+Le filtre ND sert à :|augmenter la sensibilité|réduire la lumière pour garder une grande ouverture en plein jour|corriger la balance des blancs|stabiliser l’image|1
+En documentaire, la balance des blancs est idéalement :|réglée en manuel pour garantir la cohérence|toujours en automatique|ignorée au tournage|réglée uniquement en post-production|0
+Quelle est la température de couleur de la lumière du jour ?|3200 K|4000 K|5600 K|7500 K|2
+Quelle cadence est recommandée en Europe pour un rendu cinéma ?|50p|60p|30p|24p ou 25p|3
+Quel contrat de lecture correspond au plan large et lointain ?|« Voyez le système dans lequel il évolue »|« Sentez ce qu’il ressent »|« Voici comment je le juge »|« Il manque une pièce au puzzle »|0
+La posture de cadrage intime (distance inférieure à 45 cm) s’appuie sur :|le hors-champ de Noël Burch|la proxémie d’Edward T. Hall|la sémiotique des axes|l’écologie du regard|1
+La contre-plongée :|fragilise le sujet|neutralise l’image|écrase le sujet psychologiquement|magnifie et héroïse le sujet|3
+Selon Noël Burch (hors-champ actif), le cadre a combien de côtés ?|4|5|6|8|2
+Dans l’éclairage trois points, la Back (contre-jour) sert à :|adoucir les ombres|séparer le sujet du fond|sculpter le visage|colorer l’ambiance|1
+La Fill (lumière de remplissage) doit être :|du côté opposé à la Key, à environ la moitié de sa puissance|à la même puissance que la Key|placée derrière le sujet|placée sur la caméra à pleine puissance|0
+Où placer la Key pour une interview ?|À 0°, dans l’axe de la caméra|À 90°|À environ 45° de l’axe caméra-sujet, légèrement au-dessus des yeux|Derrière le sujet|2
+Le profil Log :|est prêt à diffuser|est conçu pour le reportage rapide|se passe d’étalonnage|donne une image plate à dynamique étendue qui exige un étalonnage|3
+Quel est l’avantage du 4K en documentaire ?|La possibilité de recadrer en post-production|Des fichiers plus légers|Un montage toujours plus fluide|Moins de détail dans l’image|0
+Quel est l’ordre de la chaîne du son ?|Casque, préampli, micro, enregistreur|Micro, préampli, enregistreur, casque|Enregistreur, micro, casque, préampli|Préampli, casque, micro, enregistreur|1
+Le micro canon (supercardioïde) est adapté :|à l’enregistrement d’ambiance à 360°|à un studio silencieux uniquement, sans protection|à l’extérieur et au reportage, sur perche, avec une bonnette deadcat|à un duo face à face placé au centre|2
+Quelle plage de fréquences contient la voix, zone à protéger absolument ?|20 à 250 Hz|4 000 à 20 000 Hz|20 à 60 Hz|250 à 4 000 Hz|3
+Quelle est la distance idéale entre le micro et la bouche en intérieur ?|50 cm|15 à 20 cm|1 m|2 m|1
+La room tone (ambiance) est :|30 secondes à 1 minute de silence de la pièce enregistré sur place, utile au montage|un bruitage|un thème musical|un dialogue|0
+Quelle directivité favorise l’avant et rejette l’arrière, standard de l’interview ?|Omnidirectionnelle|Bidirectionnelle (figure-8)|Hypercardioïde|Cardioïde|3
+Pour lutter contre le vent en extérieur :|orienter le micro face au vent|éloigner le micro du sujet|combiner bonnette, dos du micro au vent et proximité|augmenter le gain|2
+Avant toute décision de montage, il faut :|visionner l’intégralité des rushes|monter dès les premiers plans visionnés|étalonner les plans|mixer les sons|0
+Un bin dans DaVinci Resolve est :|un fichier d’export|un dossier pour ranger et organiser les rushes par thème ou par scène|un scope de mesure|un filtre audio|1
+Le point de vue d’un film documentaire :|est fixé uniquement par le scénario|est imposé par le diffuseur|émerge souvent de la matière filmée elle-même|n’existe pas au montage|2
+Quelle est une bonne pratique au moment du dérushage ?|Monter dès les premiers plans visionnés|Se fier uniquement à sa mémoire|Confondre qualité technique du plan et intérêt narratif|Noter systématiquement ce que chaque plan apporte au récit|3
+Quelle technique consiste à retarder une révélation pour maintenir l’attention du spectateur ?|Le match shot|La rétention d’information|La colorisation|Le ducking|1
+Un pont sonore est :|un son qui chevauche une coupure d’image pour lier deux scènes|une coupe sonore brutale|un fondu au noir|la musique du générique|0
+Le silence en montage est :|une simple absence de son|à éviter à tout prix|un moyen de combler les transitions|un outil narratif, notamment pour une bascule émotionnelle|3
+Un assemblage (string-out) est :|la version finale du film|le mixage définitif|un premier enchaînement brut des meilleurs plans|une bande-annonce|2
+Pourquoi un dérushage précis permet-il un premier assemblage rapide ?|Parce que l’assemblage s’appuie directement sur les notes prises pendant le dérushage|Parce qu’il remplace le montage|Parce qu’il dispense de réfléchir à la structure|Parce qu’il évite toute sélection de plans|0
+Pourquoi faire visionner son assemblage à une personne extérieure au projet ?|Pour valider l’esthétique des plans|Parce que le monteur, trop proche de sa matière, ne perçoit plus les confusions|Pour raccourcir artificiellement la durée|Pour obtenir l’autorisation de diffusion|1
+Quelle est une erreur fréquente au moment du test de lisibilité ?|Supprimer une scène redondante|Faire relire par un tiers|Garder une scène redondante simplement parce qu’elle est belle|Vérifier que chaque scène apporte une information nouvelle|2
+Avant d’intégrer une archive, il faut absolument :|la coloriser|la ralentir|la raccourcir|vérifier sa source et ses droits d’utilisation|3
+Pour des archives anciennes tournées à cadence irrégulière, on corrige :|uniquement la balance des blancs|la vitesse de lecture et la stabilisation|le panoramique|la compression audio|1
+Utiliser des sons d’archive comme narration permet :|de se passer de voix off extérieure, à condition de ne pas sur-nettoyer le son|de supprimer toute synchronisation|de ne pas vérifier les droits|d’ajouter une voix off moderne par défaut|0
+Une musique témoin (temp music) est :|la musique définitive du film|un remplaçant du mixage|inutile avant la fin du montage|une musique provisoire pour tester le rythme avant la composition définitive|3
+Que désigne la désensibilisation du monteur ?|Il ne sait plus utiliser ses outils|Il oublie ses rushes|À force de visionner les mêmes images, il perd sa réaction émotionnelle ; le regard extérieur compense|Il devient trop critique envers le réalisateur|2
+En mixage documentaire, la priorité absolue est :|l’intelligibilité du dialogue|le volume de la musique|la spatialisation des sons|la richesse des ambiances|0
+Quel niveau de volume intégré impose la norme de diffusion française (EBU R128) ?|-16 LUFS|-23 LUFS|-9 LUFS|-30 LUFS|1
+Un filtre passe-haut sur une voix se règle environ entre :|20 et 30 Hz|8 et 10 kHz|80 et 100 Hz|1 et 2 kHz|2
+Quel ratio correspond à une compression douce d’une voix ?|10:1|20:1|1:1|2:1 à 4:1|3
+Quel est l’ordre correct d’un étalonnage documentaire ?|Style créatif, puis contraste, puis balance des blancs|Visionner le film, équilibrer exposition et balance des blancs, contraste, assortir les plans, correction secondaire, style en option|Appliquer d’abord un LUT, puis corriger|Uniquement une correction secondaire|1
+Le scope Waveform sert à :|vérifier l’exposition|lire les teintes de peau|repérer une dominante RGB|lire le timecode|0
+Un match shot consiste à :|appliquer un LUT sur toute la timeline|corriger uniquement les peaux|supprimer un plan|harmoniser deux plans d’une même scène en prenant le premier plan corrigé comme référence|3
+Les teintes de peau se vérifient sur :|le Waveform|la Parade RGB|le Vectorscope (ligne des teints de peau)|l’histogramme audio|2
+Quel mot désigne le moment concret où le public voit le film ?|La diffusion|La distribution|L’exploitation|Le mandat|0
+L’exploitation désigne :|le travail de négociation et de vente du film|la façon concrète dont le film est montré (pays, durée, support)|le financement du film|le montage du film|1
+Un holdback est :|une avance versée à la signature|une commission du distributeur|une période pendant laquelle le film ne peut pas être montré ailleurs, pour protéger une exclusivité|un type de plateforme|2
+Le minimum garanti (MG) est :|la commission du distributeur|le prix du billet de cinéma|un plafond de frais de sortie|une somme versée à l’avance, remboursée sur les recettes avant tout partage|3
+Le prix plancher, c’est :|le budget total du film|le montant minimum en dessous duquel on refuse de signer pour ce contrat précis|la commission du distributeur|le tarif d’entrée en salle|1
+Le PAD signifie :|prêt à diffuser|prêt à distribuer|plan d’action de diffusion|prix à débattre|0
+Un préachat est :|un achat de matériel avant le tournage|l’achat d’un film déjà diffusé|un achat d’archives|l’accord d’une chaîne de payer avant que le film soit fini pour le diffuser plus tard|3
+Le calendrier éditorial de l’exemple du cours couvre :|uniquement la semaine de sortie|2 semaines avant la sortie|8 semaines avant la sortie et 4 semaines après|1 an après la sortie|2
+Dans le modèle SVOD :|le public paie un abonnement mensuel pour regarder|le public paie une seule fois pour louer ou acheter|le visionnage est gratuit grâce à la publicité|le film est diffusé en direct sur des chaînes gratuites|0
+Quel modèle correspond à des chaînes gratuites en direct, financées par la publicité, sur box connectées ?|TVOD|FAST|SVOD|FVOD|1
+Pourquoi un film a-t-il souvent plusieurs versions de master ?|Pour augmenter son prix|Pour changer son contenu à chaque diffusion|Parce que chaque territoire ou support peut exiger un format technique différent (PAD TV, DCP salle, web, sous-titres)|Parce que le master doit être refait à chaque festival|2
+Le dossier de presse (EPK) s’adresse avant tout :|aux financeurs|aux commissions de sélection|aux monteurs|aux journalistes|3
+Quelle est une erreur fréquente dans un dossier de presse ?|Un PDF léger|Des photos sans crédits|Une version française et anglaise|Un entretien avec le réalisateur|1
+Quelle est la durée d’un teaser selon le cours ?|30 secondes à 1 min 30|5 à 10 minutes|3 à 4 minutes|10 secondes|0
+Quel est le premier élément de la structure d’un teaser efficace ?|Le titre|La promesse émotionnelle|La mention de sélection ou de prix|Une accroche visuelle ou sonore|3
+Quelle est la différence entre audience et impact ?|Ce sont deux mots pour la même chose|L’impact se mesure uniquement à la sortie|L’audience compte les spectateurs ; l’impact mesure ce que le film a changé ou déclenché, et un film peu vu peut en avoir un fort|L’audience mesure la qualité artistique|2
+Un rétroplanning se construit :|en remontant depuis la date de sortie visée|en partant de la date de début de tournage|sans date précise|uniquement après la sortie|0
+Une critique de presse mélange souvent trois niveaux d’avis :|factuel, juridique, financier|esthétique, politique, industriel|technique, commercial, éducatif|local, national, international|1
+Pourquoi la notion de première est-elle stratégique ?|Elle fixe le prix du film|Elle détermine la durée du montage|Une mise en ligne trop précoce peut fermer l’accès à de grands festivals exigeant une première|Elle remplace le mandat de distribution|2
+Quel est l’ordre logique d’un circuit festivalier hiérarchisé ?|Festivals régionaux, spécialisés, puis internationaux|Tous les festivals en même temps|Festivals spécialisés, puis festival de lancement|Festival de lancement, festivals internationaux de prestige, puis festivals spécialisés et régionaux|3
+Quelle est la différence entre producteur et distributeur ?|Aucune, les deux gèrent l’argent du film|Le producteur gère l’argent et l’organisation du film ; le distributeur le fait circuler une fois prêt|Le distributeur intervient dès l’écriture|Le producteur s’occupe uniquement des festivals|1
+Quels éléments un mandat de distribution précise-t-il toujours ?|Territoire, durée, exclusivité, commission|Casting, budget, lieu de tournage|Lumière, son, montage|Thème, ton, structure|0
+Qu’est-ce qui ne se négocie jamais ?|Le montant|Le calendrier de livraison|Certains droits secondaires|Le droit moral et l’intégrité de l’œuvre|3
+Que faut-il retenir du rôle du vendeur international (sales agent) ?|Il remplace toujours le distributeur national|Il intervient uniquement avant le tournage|Il vend le film pays par pays ; c’est un contrat distinct de la distribution nationale, et pas systématique|Il gère le montage final|2`;
+
+const Q = RAW.split("\n").map((l, i) => {
+  const a = l.split("|");
+  return { i, p: PARTS.findIndex((_, k) => i >= PB[k] && i < PB[k+1]), t: a[0], o: a.slice(1,5), c: +a[5] };
+});
+
+/* =========================================================
+   UTILITAIRES
+   ========================================================= */
+const $ = id => document.getElementById(id);
+const app = $("app");
+const KEY = "evalDocu_v2";
+
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function mulberry32(seed) { return function() { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function shuffle(arr, rng) { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function formatGMT4(ts) {
+  try {
+    return new Intl.DateTimeFormat("fr-FR", {
+      timeZone: CONFIG.TIMEZONE,
+      weekday: "long", day: "numeric", month: "long", year: "numeric",
+      hour: "2-digit", minute: "2-digit"
+    }).format(new Date(ts)) + " (GMT+4)";
+  } catch (e) { return new Date(ts).toISOString(); }
+}
+function formatGMT4Short(ts) {
+  try {
+    return new Intl.DateTimeFormat("fr-FR", {
+      timeZone: CONFIG.TIMEZONE, hour: "2-digit", minute: "2-digit"
+    }).format(new Date(ts));
+  } catch (e) { return ""; }
+}
+function storageAvailable() {
+  try { const k = "__t__"; localStorage.setItem(k, k); localStorage.removeItem(k); return true; }
+  catch (e) { return false; }
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } }
+function toast(msg, ms) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), ms || 3000);
+}
+
+/* =========================================================
+   ÉTAT
+   ========================================================= */
+let S = null;
+let cur = 0;
+let tick = null;
+let lastViol = 0;
+let submitting = false;
+let resultRefreshTimer = null;
+let homeRefreshTimer = null;
+
+/* =========================================================
+   MODALE
+   ========================================================= */
+function showModal(title, message, onYes, onNo) {
+  $("mt").textContent = title;
+  $("mm").textContent = message;
+  $("modal").classList.add("show");
+  $("myes").onclick = () => { $("modal").classList.remove("show"); if (onYes) onYes(); };
+  $("mno").onclick  = () => { $("modal").classList.remove("show"); if (onNo)  onNo();  };
+  $("myes").focus();
+  const onKey = e => {
+    if (e.key === "Escape") { $("mno").click(); document.removeEventListener("keydown", onKey); }
+    if (e.key === "Enter")  { $("myes").click(); document.removeEventListener("keydown", onKey); }
+  };
+  document.addEventListener("keydown", onKey);
+}
+
+/* =========================================================
+   ACCUEIL
+   ========================================================= */
+function home() {
+  clearInterval(tick);
+  clearTimeout(resultRefreshTimer);
+  clearTimeout(homeRefreshTimer);
+
+  if (!storageAvailable()) {
+    app.innerHTML = `<h1>Évaluation</h1>
+      <div class="card">
+        <p><strong>Le stockage local est indisponible.</strong></p>
+        <p>Utilisez une fenêtre de navigation normale (pas de navigation privée) pour passer l’évaluation.</p>
+      </div>`;
+    return;
+  }
+
+  const examLocked = EXAM_OPEN_MS && Date.now() < EXAM_OPEN_MS;
+  const dlLocked   = Date.now() < DOWNLOAD_OPEN_MS;
+
+  app.innerHTML = `
+    <h1>Évaluation générale</h1>
+    <p class="mut">Formation Auteur-Réalisateur documentaire — 100 QCM</p>
+
+    <div class="card">
+      <b>Consignes</b>
+      <ul>
+        <li>Durée : <strong>1 h 30</strong>, chronomètre non interruptible.</li>
+        <li>Une seule réponse correcte par question. Aucun document.</li>
+        <li>Au bout de <strong>${MAXV} sorties d’écran</strong>, la copie est rendue automatiquement.</li>
+        <li>Actualiser la page ne remet pas le chronomètre à zéro et compte comme une sortie.</li>
+        <li>Le téléchargement du résultat sera disponible à partir du
+            <strong>${formatGMT4(DOWNLOAD_OPEN_MS)}</strong>${dlLocked ? " (verrouillé pour le moment)" : " (disponible)"}.</li>
+        <li>Heure actuelle (GMT+4) : <span class="timer">${formatGMT4Short(Date.now())}</span></li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <label>Nom et prénom
+        <input type="text" id="nm" autocomplete="name" enterkeyhint="go">
+      </label>
+      ${examLocked
+        ? `<p class="mut">L’examen ouvre le <strong>${formatGMT4(EXAM_OPEN_MS)}</strong>.</p>
+           <button class="p" disabled>Commencer l’évaluation</button>`
+        : `<p><button class="p" id="go">Commencer l’évaluation</button></p>`}
+    </div>`;
+
+  if (examLocked) {
+    const ms = EXAM_OPEN_MS - Date.now();
+    if (ms > 0 && ms < 24 * 3600 * 1000) homeRefreshTimer = setTimeout(home, ms + 500);
+    return;
+  }
+
+  $("go").onclick = () => {
+    const n = $("nm").value.trim();
+    if (n.length < 3) { $("nm").focus(); return; }
+    const seed = Math.floor(Math.random() * 1e9);
+    const rng = mulberry32(seed);
+    S = {
+      n,
+      end: Date.now() + DUREE * 1000,
+      startedAt: Date.now(),
+      seed,
+      a: {},
+      ev: [],
+      v: 0,
+      done: false,
+      ord: Q.map(q => shuffle([0,1,2,3], rng)),
+      saved: false,
+    };
+    save();
+    try { document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); } catch (e) {}
+    quiz();
+  };
+}
+
+/* =========================================================
+   QUIZ
+   ========================================================= */
+function quiz() {
+  cur = 0;
+  render();
+  clearInterval(tick);
+  tick = setInterval(clock, 1000);
+  clock();
+}
+
+function clock() {
+  const rest = Math.max(0, Math.round((S.end - Date.now()) / 1000));
+  const m = String(Math.floor(rest / 60)).padStart(2, "0");
+  const s = String(rest % 60).padStart(2, "0");
+  const t = $("tm");
+  if (t) {
+    t.textContent = m + ":" + s;
+    t.classList.toggle("warn", rest < 300);
+  }
+  if (rest <= 0) finish("temps écoulé");
+}
+
+function render() {
+  const q = Q[cur];
+  const order = S.ord[cur];
+  const answered = Object.keys(S.a).length;
+
+  app.innerHTML = `
+    <div id="bar">
+      <span>⏱ <span id="tm" class="timer"></span></span>
+      <span>${answered}/100 répondues</span>
+      <span>Sorties : ${S.v}/${MAXV}</span>
+    </div>
+
+    <div class="card">
+      <div class="mut">${PARTS[q.p]} — Question ${cur + 1} sur 100</div>
+      <h3>${esc(q.t)}</h3>
+      <div role="radiogroup">
+        ${order.map((k, j) => `
+          <button class="opt${S.a[cur] === k ? " sel" : ""}"
+                  role="radio"
+                  aria-checked="${S.a[cur] === k}"
+                  data-k="${k}">
+            <b>${L[j]})</b> ${esc(q.o[k])}
+          </button>`).join("")}
+      </div>
+      <div class="row">
+        <button id="pv" ${cur ? "" : "disabled"}>← Précédente</button>
+        <button id="nx" ${cur < 99 ? "" : "disabled"}>Suivante →</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div id="pal">
+        ${Q.map((_, i) => `
+          <button data-i="${i}"
+                  class="${S.a[i] !== undefined ? "done" : ""}${i === cur ? " cur" : ""}"
+                  aria-current="${i === cur ? "true" : "false"}">${i + 1}</button>`).join("")}
+      </div>
+    </div>
+
+    <p><button class="p" id="fin">Rendre ma copie</button></p>`;
+
+  app.querySelectorAll(".opt").forEach(b => {
+    b.onclick = () => { S.a[cur] = +b.dataset.k; save(); render(); clock(); };
+  });
+  app.querySelectorAll("#pal button").forEach(b => {
+    b.onclick = () => { cur = +b.dataset.i; render(); clock(); };
+  });
+  $("pv").onclick = () => { if (cur > 0) { cur--; render(); clock(); } };
+  $("nx").onclick = () => { if (cur < 99) { cur++; render(); clock(); } };
+  $("fin").onclick = () => {
+    const n = Object.keys(S.a).length;
+    const msg = n < 100
+      ? `Il reste ${100 - n} question(s) sans réponse. Rendre la copie ?`
+      : "Rendre la copie ?";
+    showModal("Rendre ma copie", msg, () => {
+      submitting = true;
+      finish("rendu volontaire");
+    });
+  };
+}
+
+/* =========================================================
+   SORTIES D'ÉCRAN
+   ========================================================= */
+function viol(type) {
+  if (!S || S.done || submitting) return;
+  if (Date.now() - lastViol < CONFIG.VIOLATION_LOCK_MS) return;
+  lastViol = Date.now();
+
+  S.v++;
+  S.ev.push({ t: new Date().toISOString(), type });
+  save();
+
+  if (S.v >= MAXV) { finish("trop de sorties d’écran"); return; }
+
+  $("wt").textContent = `Sortie de l’évaluation détectée (${S.v}/${MAXV})`;
+  $("wm").textContent = `Type : ${type}. Au bout de ${MAXV} sorties, votre copie est rendue automatiquement.`;
+  $("warn").classList.add("show");
+  if ($("bar")) render();
+}
+
+function closeWarn() {
+  $("warn").classList.remove("show");
+  try {
+    if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+      document.documentElement.requestFullscreen();
+    }
+  } catch (e) {}
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) viol("changement d’onglet ou de fenêtre");
+});
+window.addEventListener("blur", () => {
+  if (!document.hidden && S && !S.done && app.querySelector("#bar")) {
+    viol("perte de focus de la fenêtre");
+  }
+});
+document.addEventListener("fullscreenchange", () => {
+  if (!document.fullscreenEnabled) return;
+  if (!document.fullscreenElement && S && !S.done && app.querySelector("#bar")) {
+    viol("sortie du plein écran");
+  }
+});
+["copy","cut","paste","contextmenu","selectstart"].forEach(e => {
+  document.addEventListener(e, x => {
+    if (S && !S.done && app.querySelector("#bar")) x.preventDefault();
+  });
+});
+window.addEventListener("beforeunload", e => {
+  if (S && !S.done && app.querySelector("#bar")) {
+    e.preventDefault();
+    e.returnValue = "";
+  }
+});
+
+/* =========================================================
+   RENDU / SCORE
+   ========================================================= */
+function finish(why) {
+  if (S.done && S.res) return;
+  clearInterval(tick);
+  S.done = true;
+
+  const sc = PARTS.map(() => ({ ok: 0, n: 0 }));
+  let tot = 0;
+  Q.forEach((q, i) => {
+    sc[q.p].n++;
+    if (S.a[i] === q.c) { sc[q.p].ok++; tot++; }
+  });
+  S.res = { tot, sc, why, at: new Date().toISOString() };
+  save();
+
+  try { if (document.exitFullscreen && document.fullscreenElement) document.exitFullscreen(); } catch (e) {}
+  $("warn").classList.remove("show");
+  $("modal").classList.remove("show");
+
+  result();
+
+  // Transmission asynchrone à Supabase
+  const payload = {
+    nom: S.n,
+    score: S.res.tot,
+    motif: S.res.why,
+    sorties: S.v,
+    parties: S.res.sc,
+    evenements: S.ev,
+    started_at: new Date(S.startedAt).toISOString(),
+    date_rendu: S.res.at,
+  };
+  sendToSupabase(payload).then(res => {
+    S.saved = res.ok;
+    S.saveReason = res.reason;
+    save();
+    result();
+  });
+}
+
+function result() {
+  clearTimeout(resultRefreshTimer);
+  const r = S.res;
+  const now = Date.now();
+  const unlocked = now >= DOWNLOAD_OPEN_MS;
+  const remaining = DOWNLOAD_OPEN_MS - now;
+
+  let downloadHtml;
+  if (unlocked) {
+    const csvContent = "\ufeff" + buildCsv();
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const safeName = (S.n || "candidat").replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 40);
+    const dateStr = new Date(r.at).toISOString().slice(0, 10);
+    const filename = `resultat_${safeName}_${dateStr}.csv`;
+    downloadHtml = `
+      <p><a class="dl-link" id="dw" href="${url}" download="${filename}">⬇ Télécharger mon résultat (CSV)</a></p>
+      <p class="mut">Ce fichier contient votre score détaillé. Il est également transmis au formateur.</p>`;
+  } else {
+    const mins = Math.ceil(remaining / 60000);
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    const when = h > 0 ? `${h} h ${m} min` : `${m} min`;
+    downloadHtml = `
+      <p><span class="badge locked">🔒 Téléchargement verrouillé</span></p>
+      <p>Disponible le <strong>${formatGMT4(DOWNLOAD_OPEN_MS)}</strong>.</p>
+      <p class="mut">La page se rafraîchira automatiquement à l’ouverture (dans ${when}).</p>`;
+  }
+
+  const transmissionHtml = S.saved === true
+    ? `<p class="mut">✅ Résultat transmis au formateur.</p>`
+    : S.saved === false
+      ? `<p class="mut">⚠️ Transmission automatique indisponible (${esc(S.saveReason || "inconnue")}). Le fichier CSV reste votre sauvegarde.</p>`
+      : `<p class="mut">⏳ Transmission en cours…</p>`;
+
+  app.innerHTML = `
+    <h1>Copie rendue</h1>
+    <div class="card">
+      <p><b>${esc(S.n)}</b> — motif : ${esc(r.why)}</p>
+      <h2>${r.tot} / 100</h2>
+      <ul>
+        ${PARTS.map((p, i) => `<li>${p} : ${r.sc[i].ok}/${r.sc[i].n}</li>`).join("")}
+      </ul>
+      <p class="mut">Sorties d’écran : ${S.v} / ${MAXV}.</p>
+      ${transmissionHtml}
+      <hr style="border:none;border-top:1px solid var(--bd);margin:16px 0">
+      ${downloadHtml}
+    </div>`;
+
+  if (!unlocked && remaining > 0 && remaining < 24 * 3600 * 1000) {
+    resultRefreshTimer = setTimeout(result, remaining + 500);
+  }
+}
+
+function buildCsv() {
+  const r = S.res;
+  const lines = [
+    `Nom;${(S.n || "").replace(/;/g, ",")}`,
+    `Score /100;${r.tot}`,
+    `Motif de fin;${r.why}`,
+    `Sorties d’écran;${S.v}`,
+    `Date de rendu;${formatGMT4(new Date(r.at).getTime())}`,
+    "",
+    "Partie;Score",
+    ...PARTS.map((p, i) => `${p};${r.sc[i].ok}/${r.sc[i].n}`),
+    "",
+    "Événements (GMT+4)",
+    ...S.ev.map(e => `${formatGMT4(new Date(e.t).getTime())};${e.type}`),
+  ];
+  return lines.join("\n");
+}
+
+/* =========================================================
+   SUPABASE
+   ========================================================= */
+async function sendToSupabase(payload) {
+  if (!CONFIG.SUPABASE_URL || !CONFIG.SUPABASE_ANON_KEY) {
+    return { ok: false, reason: "non configuré" };
+  }
+  try {
+    const res = await fetch(`${CONFIG.SUPABASE_URL}/rest/v1/${CONFIG.SUPABASE_TABLE}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "apikey": CONFIG.SUPABASE_ANON_KEY,
+        "Authorization": `Bearer ${CONFIG.SUPABASE_ANON_KEY}`,
+        "Prefer": "return=minimal",
+      },
+      body: JSON.stringify(payload),
+      keepalive: true,
+    });
+    return { ok: res.ok, reason: res.ok ? "ok" : `HTTP ${res.status}` };
+  } catch (e) {
+    return { ok: false, reason: "réseau indisponible" };
+  }
+}
+
+/* =========================================================
+   INITIALISATION
+   ========================================================= */
+S = load();
+
+if (S && S.done && S.res) {
+  result();
+} else if (S && !S.done) {
+  // Reprise après actualisation : compte comme une sortie
+  S.v++;
+  S.ev.push({ t: new Date().toISOString(), type: "actualisation de la page" });
+  save();
+  if (Date.now() >= S.end || S.v >= MAXV) {
+    finish(Date.now() >= S.end ? "temps écoulé" : "trop de sorties d’écran");
+  } else {
+    quiz();
+    $("wt").textContent = `Page rechargée (${S.v}/${MAXV})`;
+    $("wm").textContent = "Le chronomètre a continué à courir.";
+    $("warn").classList.add("show");
+  }
+} else {
+  if (S && S.done && !S.res) { S = null; save(); }
+  home();
+}
+</script>
+</body>
+</html>
