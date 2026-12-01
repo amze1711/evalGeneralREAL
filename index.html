@@ -657,7 +657,7 @@ async function sendToSupabase(payload) {
       headers: {
         "Content-Type": "application/json",
         "apikey": CONFIG.SUPABASE_ANON_KEY,
-        "Authorization": `Bearer ${CONFIG.SUPABASE_ANON_KEY}`, // Nécessaire pour la clé Legacy
+        "Authorization": `Bearer ${CONFIG.SUPABASE_ANON_KEY}`,
         "Prefer": "return=minimal",
       },
       body: JSON.stringify(payload),
@@ -666,12 +666,14 @@ async function sendToSupabase(payload) {
     
     if (!res.ok) {
       const errorData = await res.json().catch(() => ({}));
-      console.error("Erreur Supabase détaillée :", errorData);
-      return { ok: false, reason: `HTTP ${res.status} - ${errorData.message || errorData.error}` };
+      // ⚠️ ALERTE POUR VOIR L'ERREUR
+      alert("Erreur Supabase : " + JSON.stringify(errorData)); 
+      return { ok: false, reason: `HTTP ${res.status}` };
     }
     
     return { ok: true, reason: "ok" };
   } catch (e) {
+    alert("Erreur Réseau : " + e.message);
     return { ok: false, reason: "réseau indisponible" };
   }
 }
