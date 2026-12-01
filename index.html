@@ -127,7 +127,7 @@ const CONFIG = {
 
   // À remplir après création du projet Supabase :
   SUPABASE_URL: "https://zkuxlhbbibxikcndbnfm.supabase.co",
-  SUPABASE_ANON_KEY: "sb_publishable_nra7h2XE46WfFuQ6HMn2Zg_-5Yzlbmi",
+  SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InprdXhsaGJiaWJ4aWtjbmRibmZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwOTUzNDUsImV4cCI6MjExMTY3MTM0NX0.obVmDW37qZIdRDIYxfIb61mazwlPgA-2nnAipFCxmf4",
   SUPABASE_TABLE: "resultats",
 };
 
@@ -657,13 +657,13 @@ async function sendToSupabase(payload) {
       headers: {
         "Content-Type": "application/json",
         "apikey": CONFIG.SUPABASE_ANON_KEY,
+        "Authorization": `Bearer ${CONFIG.SUPABASE_ANON_KEY}`, // Nécessaire pour la clé Legacy
         "Prefer": "return=minimal",
       },
       body: JSON.stringify(payload),
       keepalive: true,
     });
     
-    // NOUVEAU : Afficher l'erreur exacte de Supabase dans la console (F12)
     if (!res.ok) {
       const errorData = await res.json().catch(() => ({}));
       console.error("Erreur Supabase détaillée :", errorData);
