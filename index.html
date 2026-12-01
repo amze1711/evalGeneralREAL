@@ -656,18 +656,25 @@ async function sendToSupabase(payload) {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "apikey": CONFIG.SUPABASE_ANON_KEY, // La clé doit être UNIQUEMENT ici
+        "apikey": CONFIG.SUPABASE_ANON_KEY,
         "Prefer": "return=minimal",
       },
       body: JSON.stringify(payload),
       keepalive: true,
     });
-    return { ok: res.ok, reason: res.ok ? "ok" : `HTTP ${res.status}` };
+    
+    // NOUVEAU : Afficher l'erreur exacte de Supabase dans la console (F12)
+    if (!res.ok) {
+      const errorData = await res.json().catch(() => ({}));
+      console.error("Erreur Supabase détaillée :", errorData);
+      return { ok: false, reason: `HTTP ${res.status} - ${errorData.message || errorData.error}` };
+    }
+    
+    return { ok: true, reason: "ok" };
   } catch (e) {
     return { ok: false, reason: "réseau indisponible" };
   }
 }
-
 /* =========================================================
    INITIALISATION
    ========================================================= */
